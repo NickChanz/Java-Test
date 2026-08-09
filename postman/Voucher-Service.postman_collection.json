@@ -1,0 +1,182 @@
+{
+  "info": {
+    "_postman_id": "d73ec60d-4775-4abc-8a65-8b1408675870",
+    "name": "Voucher Service - Per-user Redemption Limit",
+    "description": "Run these requests in order after restarting the service. The first two redemptions should succeed and the third should fail at the per-user limit.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "userId",
+      "value": "postman-demo-user"
+    },
+    {
+      "key": "initialRemainingStock",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Get campaign stats before redemption",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/campaigns/1/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["campaigns", "1", "stats"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('initialRemainingStock', String(body.remainingStock));",
+              "",
+              "pm.test('Campaign 1 stats are returned', function () {",
+              "    pm.expect(body.campaignId).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. First redemption succeeds",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/vouchers/RAYA-0001/redeem?userId={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["vouchers", "RAYA-0001", "redeem"],
+          "query": [
+            {
+              "key": "userId",
+              "value": "{{userId}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('First redemption succeeds', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().result).to.eql('OK');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Second redemption succeeds",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/vouchers/RAYA-0002/redeem?userId={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["vouchers", "RAYA-0002", "redeem"],
+          "query": [
+            {
+              "key": "userId",
+              "value": "{{userId}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Second redemption succeeds', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().result).to.eql('OK');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Third redemption fails at limit",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/vouchers/RAYA-0003/redeem?userId={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["vouchers", "RAYA-0003", "redeem"],
+          "query": [
+            {
+              "key": "userId",
+              "value": "{{userId}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Third redemption is rejected', function () {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.result).to.eql('FAILED');",
+              "    pm.expect(body.message).to.eql('User redemption limit reached');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Confirm stock decreased only twice",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/campaigns/1/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["campaigns", "1", "stats"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Only two successful redemptions reduced stock', function () {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    const initialStock = Number(pm.collectionVariables.get('initialRemainingStock'));",
+              "    pm.expect(body.remainingStock).to.eql(initialStock - 2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
